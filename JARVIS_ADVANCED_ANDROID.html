@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JARVIS</title>
+<meta name="claude:search" content="A voice-only JARVIS assistant in the style of Iron Man. Say Hey Jarvis to wake it, then speak commands: time, weather, timers, notes, math, jokes, web search or opening sites, in English or Hindi. A glowing blue particle ring pulses with your voice and changes color as it listens, thinks and speaks.">
+<meta name="theme-color" content="#04090f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600&family=Orbitron:wght@500;800&display=swap">
+<style>
+:root{--bg:#04090f;--ink:#d8f6ff;--cy:#4fdcff;--gd:#ffb84a;--dim:#5b7d8a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#04090f}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:'Rajdhani',system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(32px + env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+h1{font:800 22px 'Orbitron',sans-serif;letter-spacing:.5em;margin:0;color:var(--cy);text-indent:.5em}
+#state{font-size:15px;color:var(--dim);letter-spacing:.12em;margin-top:6px}
+#said{font-size:20px;min-height:28px;color:var(--gd)}
+#reply{font-size:24px;font-weight:600;max-width:640px;min-height:64px;line-height:1.25}
+#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(1,7,18,.88);backdrop-filter:blur(12px);z-index:5;text-align:center;padding:24px}
+#permissionCard{width:min(100%,390px);padding:30px 24px 26px;border:1px solid rgba(79,220,255,.45);border-radius:22px;background:linear-gradient(145deg,rgba(8,28,55,.97),rgba(3,10,24,.98));box-shadow:0 0 45px rgba(0,126,255,.2),inset 0 0 24px rgba(0,126,255,.07)}
+#micIcon{width:72px;height:72px;margin:0 auto 18px;border:1px solid rgba(79,220,255,.65);border-radius:50%;display:grid;place-items:center;color:var(--cy);font-size:34px;box-shadow:0 0 25px rgba(79,220,255,.22)}
+#permissionCard b{display:block;font:800 23px 'Orbitron',sans-serif;color:var(--cy);letter-spacing:.08em;margin-bottom:12px}
+#permissionCard p{color:#b5d2e5;font-size:17px;line-height:1.45;margin:0 0 22px}
+#allowMic{width:100%;border:0;border-radius:10px;padding:14px 18px;background:linear-gradient(90deg,#087bff,#22cfff);color:#001326;font:800 15px 'Orbitron',sans-serif;letter-spacing:.08em;cursor:pointer;box-shadow:0 0 22px rgba(0,145,255,.25)}
+#allowMic:active{transform:scale(.98)}
+#bootText{display:block;color:var(--dim);font-size:12px;margin-top:15px;letter-spacing:.12em}
+#warn{display:block;color:var(--gd);font-size:13px;margin-top:10px}
+#boot:focus-visible{outline:2px solid var(--gd);outline-offset:-8px}
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:14px;right:14px;display:flex;justify-content:space-between;font:500 13px 'Orbitron',sans-serif;color:var(--dim);letter-spacing:.1em;pointer-events:none;z-index:2}
+#kb{position:fixed;right:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;background:none;border:1px solid rgba(79,220,255,.35);color:var(--cy);border-radius:8px;padding:6px 10px;font-size:16px;cursor:pointer}
+#tx{position:fixed;left:14px;right:60px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;background:rgba(4,15,30,.9);border:1px solid rgba(79,220,255,.35);color:var(--ink);border-radius:8px;padding:8px 12px;font:600 17px 'Rajdhani',sans-serif}
+#kb:focus-visible,#tx:focus-visible{outline:2px solid var(--gd)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="clock"></span><span id="bat"></span></div>
+<button id="kb" type="button" aria-label="Type a command">&#9000;</button>
+<input id="tx" class="hide" placeholder="Type a command, press Enter" autocomplete="off">
+<div id="ui">
+  <div><h1>JARVIS</h1><div id="state">OFFLINE</div><div id="voiceName" style="font-size:11px;letter-spacing:.08em;color:#5b7d8a;margin-top:5px">Loading voice…</div></div>
+  <div><div id="said"></div><div id="reply"></div></div>
+</div>
+<div id="boot">
+  <div id="permissionCard">
+    <div id="micIcon">🎙</div>
+    <b>MICROPHONE ACCESS</b>
+    <p>JARVIS needs microphone permission to hear your voice and respond to “Hey Jarvis”.</p>
+    <button id="allowMic" type="button">ALLOW MICROPHONE</button>
+    <span id="bootText">Your browser will ask for permission next.</span>
+    <span id="warn">Microphone is used only for voice commands.</span><span style="display:block;color:#8eb6c8;font-size:12px;margin-top:9px">Voice quality depends on the voices installed on your phone.</span>
+  </div>
+</div>
+<script>
+(function(){
+/* Optional: paste an Anthropic API key to let JARVIS answer anything. Note: a key in a public page is visible to everyone, so use a key with a low spend limit. */
+var AI_KEY='';
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,syn=window.speechSynthesis;
+var $=function(i){return document.getElementById(i)};
+var state='off',active=false,activeUntil=0,rec=null,voice=null,on=false,pending=null,welcomed=false,level=0,target=0,restartTimer=null,lang='en',vList=[],vIdx=0,ctx=null,an=null,anBuf=null,mic=0,last='',notes=[],col=[0,105,255],hist=[];
+try{notes=JSON.parse(localStorage.getItem('jn')||'[]')}catch(e){}
+var L=function(e,h){return lang==='hi'?h:e};
+function beep(f,g,d){if(!ctx)return;try{var o=ctx.createOscillator(),v=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(g,ctx.currentTime+d);v.gain.setValueAtTime(.0001,ctx.currentTime);v.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+.02);v.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+d);o.connect(v);v.connect(ctx.destination);o.start();o.stop(ctx.currentTime+d+.02)}catch(e){}}
+function saveNotes(){try{localStorage.setItem('jn',JSON.stringify(notes))}catch(e){}}
+
+/* ---------- voice ---------- */
+function pickVoice(){
+  if(!syn)return;
+  var all=syn.getVoices()||[];
+  var en=all.filter(function(v){return /^en[-_]/i.test(v.lang)});
+  var hi=all.filter(function(v){return /^hi[-_]/i.test(v.lang)});
+  function score(v,kind){
+    var n=(v.name+' '+v.lang).toLowerCase(),s=0;
+    if(/natural|neural|premium/.test(n))s+=120;
+    if(/google/.test(n))s+=100;
+    if(/microsoft/.test(n))s+=95;
+    if(kind==='en'&&/en-in/.test(n))s+=45;
+    if(kind==='en'&&/en-gb|en-us/.test(n))s+=25;
+    if(kind==='hi'&&/hi-in/.test(n))s+=50;
+    if(/compact|legacy|espeak/.test(n))s-=50;
+    return s;
+  }
+  en.sort(function(a,b){return score(b,'en')-score(a,'en')});
+  hi.sort(function(a,b){return score(b,'hi')-score(a,'hi')});
+  vList=en;voice=en[0]||all[0]||null;window.jarvisHindiVoice=hi[0]||null;
+  updateVoiceLabel();
+}
+function hiVoice(){return window.jarvisHindiVoice||null}
+function updateVoiceLabel(){
+  var el=$('voiceName'),v=lang==='hi'?(hiVoice()||voice):voice;
+  if(el)el.textContent=v?v.name:'Device default';
+}
+if(syn){pickVoice();syn.onvoiceschanged=pickVoice}
+function say(t,cb){
+  $('reply').textContent=t;last=t;
+  if(!syn){cb&&cb();return}
+  try{rec&&rec.abort()}catch(e){}
+  syn.cancel();
+  var u=new SpeechSynthesisUtterance(t);
+  var vv=lang==='hi'?(hiVoice()||voice):voice;
+  if(vv)u.voice=vv;
+  u.lang=lang==='hi'?'hi-IN':(vv?vv.lang:'en-IN');
+  u.rate=.94;u.pitch=.98;u.volume=1;
+  u.onstart=function(){set('speaking');target=1;beep(520,760,.12)};
+  var done=function(){target=0;set(active?'listening':'standby');cb&&cb();listen()};
+  u.onend=done;
+  u.onerror=function(e){
+    if(e.error==='not-allowed'){pending=function(){say(t,cb)};$('state').textContent='TAP ANYWHERE ONCE TO ENABLE MY VOICE'}
+    done();
+  };
+  syn.speak(u);
+}
+function set(s){state=s;$('state').textContent={off:'OFFLINE',standby:'STANDBY \u2013 SAY \u201CHEY JARVIS\u201D',listening:'LISTENING',speaking:'SPEAKING',thinking:'PROCESSING'}[s]||s}
+
+/* ---------- listening ---------- */
+function listen(){
+  if(!SR||!on||state==='speaking'||rec)return;
+  rec=new SR();rec.lang=lang==='hi'?'hi-IN':'en-IN';rec.continuous=true;rec.interimResults=false;
+  rec.onresult=function(e){
+    for(var i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal){var t=e.results[i][0].transcript.trim();if(t)heard(t)}
+    }
+  };
+  rec.onend=function(){rec=null;if(on&&state!=='speaking'){clearTimeout(restartTimer);restartTimer=setTimeout(listen,450)}};
+  rec.onerror=function(e){
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      on=false;set('off');$('reply').textContent='Microphone permission denied. Allow microphone access in Chrome site settings, then reload.';
+      $('boot').classList.remove('hide');$('bootText').textContent='TAP TO TRY AGAIN';
+    }
+  };
+  try{rec.start()}catch(e){rec=null;clearTimeout(restartTimer);restartTimer=setTimeout(listen,700)}
+}
+function heard(t){
+  var low=t.toLowerCase().replace(/[.,!?]/g,'');
+  $('said').textContent='\u201C'+t+'\u201D';
+  var m=low.match(/\b(?:(?:hey|hi|ok|okay)\s+)?(jarvis|jarvas|jarvus|travis|service|\u091c\u093e\u0930\u094d\u0935\u093f\u0938|\u091c\u093e\u0930\u0935\u093f\u0938)\b\s*(.*)$/);
+  if(m){
+    var rest=(m[2]||'').trim();
+    active=true;activeUntil=Date.now()+9000;beep(660,990,.1);
+    if(!welcomed){welcomed=true;return window.welcome()}
+    if(rest)return run(rest);
+    set('listening');target=.6;return say(L('Yes, sir?','\u091c\u0940 \u0938\u0930?'));
+  }
+  if(active&&Date.now()<activeUntil)run(low);
+}
+
+/* ---------- brain ---------- */
+function open(u){try{window.open(u,'_blank','noopener')}catch(e){}}
+function launchApp(app){
+  var apps={
+    youtube:['com.google.android.youtube','https://www.youtube.com'],
+    whatsapp:['com.whatsapp','https://www.whatsapp.com'],
+    instagram:['com.instagram.android','https://www.instagram.com'],
+    chrome:['com.android.chrome','https://www.google.com'],
+    maps:['com.google.android.apps.maps','https://maps.google.com'],
+    spotify:['com.spotify.music','https://open.spotify.com'],
+    gmail:['com.google.android.gm','https://mail.google.com'],
+    camera:['',''],
+    settings:['',''],
+    playstore:['com.android.vending','https://play.google.com/store']
+  };
+  if(app==='camera'){try{location.href='intent:#Intent;action=android.media.action.IMAGE_CAPTURE;end';}catch(e){}return;}
+  if(app==='settings'){try{location.href='intent:#Intent;action=android.settings.SETTINGS;end';}catch(e){}return;}
+  var a=apps[app];if(!a)return false;
+  var fallback=encodeURIComponent(a[1]);
+  try{location.href='intent://'+a[1].replace(/^https?:\/\//,'')+'#Intent;scheme=https;package='+a[0]+';S.browser_fallback_url='+fallback+';end';}
+  catch(e){open(a[1]);}
+  return true;
+}
+function digitsOnly(v){return (v||'').replace(/\\D/g,'');}
+function prepareWhatsApp(c){
+  var m=c.match(/(?:whatsapp|what'?s app|message|text)\\s+(?:to\\s+)?(?:number\\s+)?(\\+?[\\d][\\d\\s-]{7,})\\s+(?:saying|that|message)\\s+(.+)/i);
+  if(!m)return false;
+  var number=digitsOnly(m[1]),msg=m[2].trim();
+  if(number.length<10){say('Please provide a valid phone number with country code.');return true;}
+  say('Opening WhatsApp with your message ready. Please review and tap send.');
+  open('https://wa.me/'+number+'?text='+encodeURIComponent(msg));
+  return true;
+}
+var jokes=['I would tell you a UDP joke, sir, but you might not get it.','Why do programmers prefer dark mode? Because light attracts bugs.','I tried to write a joke about infinity, but it never ends.','Sir, I am not saying I am indispensable, but your suit has not once made coffee.'];
+function ms(n,u){return n*(/^h/.test(u)?3600000:/^m|^\u092e\u093f/.test(u)?60000:1000)}
+function words(n,u){return n+' '+(/^h/.test(u)?'hour':/^m/.test(u)?'minute':'second')+(n==1?'':'s')}
+var wx={0:'clear skies',1:'mostly clear',2:'partly cloudy',3:'overcast',45:'foggy',48:'foggy',51:'light drizzle',53:'drizzle',55:'heavy drizzle',61:'light rain',63:'rain',65:'heavy rain',71:'light snow',73:'snow',75:'heavy snow',80:'rain showers',81:'rain showers',82:'heavy showers',95:'thunderstorms',96:'thunderstorms',99:'thunderstorms'};
+function weather(go){
+  if(!navigator.geolocation)return go('Location is unavailable on this device, sir.');
+  go('Checking the skies, sir.');
+  navigator.geolocation.getCurrentPosition(function(p){
+    fetch('https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude+'&longitude='+p.coords.longitude+'&current=temperature_2m,weather_code').then(function(r){return r.json()}).then(function(d){
+      var c=d.current;go('It is '+Math.round(c.temperature_2m)+' degrees Celsius with '+(wx[c.weather_code]||'mixed conditions')+', sir.')
+    }).catch(function(){go('I could not reach the weather service, sir.')});
+  },function(){go('I need location permission for the weather, sir.')},{timeout:8000});
+}
+function ask(c,go){
+  hist.push({role:'user',content:c});hist=hist.slice(-8);
+  fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':AI_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:200,system:'You are JARVIS, Tony Stark\'s witty, formal AI butler. Address the user as sir. Reply in one or two short spoken sentences, no markdown.'+(lang==='hi'?' Reply in Hindi.':''),messages:hist})})
+  .then(function(r){return r.json()}).then(function(d){var t=d.content&&d.content[0]&&d.content[0].text;if(!t)throw 0;hist.push({role:'assistant',content:t});go(t)})
+  .catch(function(){go('I am having trouble connecting, sir.')});
+}
+
+/* ---------- school STEM study engine ---------- */
+function studyAnswer(c){
+  var q=c.toLowerCase().replace(/[?.,]/g,' ').replace(/\s+/g,' ').trim();
+  var num=function(re){var m=q.match(re);return m?Number(m[1]):NaN};
+  var m,a,b,v;
+  if(/^(solve|calculate|what is|compute)\b/.test(q)){
+    var expr=q.replace(/^(solve|calculate|what is|compute)\s+/,'').replace(/plus/g,'+').replace(/minus/g,'-').replace(/multiplied by|times|into/g,'*').replace(/divided by|over/g,'/').replace(/to the power of/g,'**').replace(/point/g,'.');
+    if(/^[\d\s+\-*/().%**]+$/.test(expr)){
+      try{v=Function('"use strict";return ('+expr+')')();if(Number.isFinite(v))return 'Mathematics. '+expr+' equals '+v+'.';}catch(e){}
+    }
+  }
+  if(m=q.match(/(?:solve|find) x (?:in|for)?\s*(-?\d+(?:\.\d+)?)x\s*([+-])\s*(\d+(?:\.\d+)?)\s*=\s*(-?\d+(?:\.\d+)?)/)){
+    v=(Number(m[4])-(m[2]==='+'?1:-1)*Number(m[3]))/Number(m[1]);
+    return 'Linear equation. Move the constant to the right side, then divide by the coefficient of x. x equals '+v+'.';
+  }
+  if(/pythagoras|hypotenuse/.test(q)&&(m=q.match(/(\d+(?:\.\d+)?)\s*(?:and|,)\s*(\d+(?:\.\d+)?)/))){
+    v=Math.sqrt(Number(m[1])**2+Number(m[2])**2);
+    return 'By Pythagoras theorem, hypotenuse equals square root of '+m[1]+' squared plus '+m[2]+' squared, which is '+v.toFixed(4)+'.';
+  }
+  if(/ohm|current.*voltage|voltage.*resistance/.test(q)){
+    a=num(/voltage\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)/);b=num(/resistance\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)/);
+    if(Number.isFinite(a)&&Number.isFinite(b)&&b!==0)return 'Physics, Ohm’s law: I equals V divided by R. Current equals '+a+' divided by '+b+', which is '+(a/b)+' amperes.';
+    return 'Ohm’s law is V equals I times R. Current equals voltage divided by resistance. Voltage is measured in volts, current in amperes and resistance in ohms.';
+  }
+  if(/force|newton.s second law/.test(q)){
+    a=num(/mass\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)/);b=num(/acceleration\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)/);
+    if(Number.isFinite(a)&&Number.isFinite(b))return 'Physics, Newton’s second law: Force equals mass times acceleration. F equals '+a+' times '+b+', giving '+(a*b)+' newtons.';
+    return 'Newton’s second law states that net force equals mass multiplied by acceleration: F equals m a. The SI unit is the newton.';
+  }
+  if(/speed|velocity/.test(q)){
+    a=num(/distance\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)/);b=num(/time\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)/);
+    if(Number.isFinite(a)&&Number.isFinite(b)&&b!==0)return 'Physics: speed equals distance divided by time. '+a+' divided by '+b+' equals '+(a/b)+' metres per second, if the distance is in metres and time in seconds.';
+    return 'Speed equals distance divided by time. Average velocity equals displacement divided by time. SI unit: metre per second.';
+  }
+  if(/work done|calculate work/.test(q)){
+    a=num(/force\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)/);b=num(/distance\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)/);
+    if(Number.isFinite(a)&&Number.isFinite(b))return 'Work equals force times displacement in the direction of force. W equals '+a+' times '+b+', giving '+(a*b)+' joules.';
+    return 'Work done equals force multiplied by displacement in the direction of force: W equals F s. SI unit: joule.';
+  }
+  if(/kinetic energy/.test(q))return 'Kinetic energy is the energy possessed by a body due to motion. Formula: K E equals one half m v squared. SI unit: joule.';
+  if(/newton.s laws/.test(q))return 'Newton’s three laws: First, inertia; second, net force equals mass times acceleration; third, every action has an equal and opposite reaction.';
+  if(/mole concept|number of moles|moles/.test(q))return 'Chemistry: number of moles n equals given mass divided by molar mass. Avogadro constant is approximately 6.022 times 10 to the power 23 entities per mole.';
+  if(/molar mass|molecular mass/.test(q))return 'To find molar mass, add the atomic masses of every atom in the chemical formula, multiplying each element’s atomic mass by its subscript. The unit is grams per mole.';
+  if(/avogadro/.test(q))return 'Avogadro constant is approximately 6.022 times 10 to the power 23 entities per mole. One mole contains this number of specified particles.';
+  if(/ohm.s law/.test(q))return 'Ohm’s law: at constant temperature, the potential difference across a conductor is directly proportional to current. V equals I R.';
+  if(/periodic table|atomic number/.test(q))return 'The atomic number is the number of protons in the nucleus. In a neutral atom, the number of electrons equals the number of protons.';
+  if(/isotope/.test(q))return 'Isotopes are atoms of the same element having the same atomic number but different mass numbers, because they contain different numbers of neutrons.';
+  if(/ionic bond/.test(q))return 'An ionic bond is the electrostatic attraction between oppositely charged ions, usually formed after electron transfer.';
+  if(/covalent bond/.test(q))return 'A covalent bond forms when atoms share one or more pairs of electrons.';
+  if(/balance.*equation|balancing chemical/.test(q))return 'To balance a chemical equation, change coefficients in front of formulas until each element has the same number of atoms on both sides. Never change the subscripts in a chemical formula.';
+  if(/quadratic formula/.test(q))return 'For a x squared plus b x plus c equals zero, x equals minus b plus or minus the square root of b squared minus 4 a c, all divided by 2 a.';
+  if(/trigonometric identities|trigonometry identities/.test(q))return 'Basic identities: sin squared theta plus cos squared theta equals 1; 1 plus tan squared theta equals sec squared theta; 1 plus cot squared theta equals cosec squared theta.';
+  return null;
+}
+
+function run(c){
+  set('thinking');active=false;var r,m;
+  var go=function(t,cb){say(t,cb)};
+  c=c.replace(/\s+/g,' ').trim();
+  if(/\b(stop|sleep|standby|go to sleep|that.s all|dismiss)\b/.test(c))return go(L('Very good, sir. Standing by.','\u0920\u0940\u0915 \u0939\u0948 \u0938\u0930, \u092e\u0948\u0902 \u0924\u0948\u092f\u093e\u0930 \u0939\u0942\u0901\u0964'));
+  if(/speak (in )?hindi|hindi (me|mein) (bolo|baat)|\u0939\u093f\u0902\u0926\u0940/.test(c)){lang='hi';try{rec&&rec.abort()}catch(e){}return go('\u091c\u0940 \u0938\u0930, \u0905\u092c \u092e\u0948\u0902 \u0939\u093f\u0902\u0926\u0940 \u092e\u0947\u0902 \u092c\u094b\u0932\u0942\u0901\u0917\u093e\u0964')}
+  if(/speak (in )?english|english (me|mein)/.test(c)){lang='en';try{rec&&rec.abort()}catch(e){}return go('Certainly, sir. Switching to English.')}
+  if(/(change|switch|different|next) voice/.test(c)&&vList.length){vIdx=(vIdx+1)%vList.length;voice=vList[vIdx];updateVoiceLabel();return go('Voice changed to '+voice.name+'. How do I sound now?')}
+  if(/(repeat|say) (that|it)( again)?|once more|dobara/.test(c)&&last)return go(last);
+  if(m=c.match(/(?:timer|remind me|alarm|wake me)\D*(\d+)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?|\u0918\u0902\u091f\w*|\u092e\u093f\u0928\u091f)/)){
+    var n=+m[1],ts=ms(n,m[2]);setTimeout(function(){beep(880,1320,.4);setTimeout(function(){beep(880,1320,.4)},500);active=true;say('Sir, your '+words(n,m[2])+' timer is complete.')},ts);
+    return go('Timer set for '+words(n,m[2])+', sir.');
+  }
+  m=c.match(/(?:note down|take a note|note that|remember that|remember|add)\s+(.+?)(?: to (?:my )?(?:list|notes|to-?do))?$/);
+  if(m&&!/^(what|my)\b/.test(m[1])){notes.push(m[1]);saveNotes();return go('Noted, sir: '+m[1]+'.')}
+  if(/(read|what.s|show|what are).*(notes|list|to-?do)|my notes/.test(c))return go(notes.length?'You have '+notes.length+' note'+(notes.length>1?'s':'')+', sir: '+notes.join('. '):'Your list is empty, sir.');
+  if(/(clear|delete|erase).*(notes|list)/.test(c)){notes=[];saveNotes();return go('All notes cleared, sir.')}
+  if(/\b(weather|temperature|mausam|baarish|rain)\b/.test(c))return weather(go);
+  if(/\b(time|samay|waqt|baje)\b/.test(c))return go(L('It is ','\u0905\u092d\u0940 \u0938\u092e\u092f \u0939\u0948 ')+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+L(', sir.',' \u0938\u0930\u0964'));
+  if(/\b(date|day is it|today|aaj)\b/.test(c))return go('Today is '+new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric',year:'numeric'})+'.');
+  if(/\bbattery\b/.test(c)&&navigator.getBattery)return navigator.getBattery().then(function(b){go('Power is at '+Math.round(b.level*100)+' percent'+(b.charging?', and charging':'')+', sir.')});
+  if(/\bjoke\b|mazak|chutkula/.test(c))return go(jokes[Math.floor(Math.random()*jokes.length)]);
+  if(/who are you|your name|what are you|tum kaun/.test(c))return go('I am JARVIS, your personal assistant. Just a rather very intelligent system, sir.');
+  if(/how are you|kaise ho/.test(c))return go(L('All systems nominal, sir. Thank you for asking.','\u0938\u092c \u0915\u0941\u091b \u092c\u093f\u0932\u0915\u0941\u0932 \u0920\u0940\u0915 \u0939\u0948 \u0938\u0930, \u092a\u0942\u091b\u0928\u0947 \u0915\u093e \u0936\u0941\u0915\u094d\u0930\u093f\u092f\u093e\u0964'));
+  if(/\b(hello|hi|hey|namaste)\b/.test(c)&&c.length<14)return go(L('At your service, sir.','\u0928\u092e\u0938\u094d\u0924\u0947 \u0938\u0930, \u092c\u0924\u093e\u0907\u090f?'));
+  if(/thank|shukriya|dhanyavad/.test(c))return go('Always a pleasure, sir.');
+  if(prepareWhatsApp(c))return;
+  if(m=c.match(/(?:call|dial|phone)\\s+(?:number\\s+)?(\\+?[\\d][\\d\\s-]{7,})/i)){
+    var phone=digitsOnly(m[1]);if(phone.length>=10){go('Opening the phone dialler. Please confirm the call.');return open('tel:'+phone);}
+  }
+  if(m=c.match(/(?:open|launch|start| kholo|kholo)\\s+(youtube|whatsapp|instagram|chrome|browser|google maps|maps|spotify|gmail|camera|settings|play store|playstore)/i)){
+    var app=m[1].toLowerCase().replace('google maps','maps').replace('browser','chrome').replace('play store','playstore');
+    go('Opening '+app+'.');return launchApp(app);
+  }
+  if(m=c.match(/(?:open|visit|go to)\s+(https?:\/\/\S+|[\w-]+\.(?:com|in|org|net)(?:\/\S*)?)/i)){
+    var site=m[1];if(!/^https?:\/\//i.test(site))site='https://'+site;
+    go('Opening the website.');return open(site);
+  }
+  if(m=c.match(/(?:play|youtube|search youtube for)\\s+(.+)/i)){
+    go('Searching YouTube for '+m[1]+'.');return open('https://www.youtube.com/results?search_query='+encodeURIComponent(m[1]));
+  }
+  if(m=c.match(/(?:open|launch|start)\s+(google|twitter|github|netflix)/)){
+    var sites={youtube:'youtube.com',google:'google.com',gmail:'mail.google.com',maps:'maps.google.com',instagram:'instagram.com',twitter:'x.com',github:'github.com',netflix:'netflix.com',whatsapp:'web.whatsapp.com',spotify:'open.spotify.com'};
+    go('Opening '+m[1]+', sir.');return open('https://'+sites[m[1]]);
+  }
+  if(m=c.match(/(?:search|google|look up|find)(?: for)?\s+(.+)/)){go('Searching for '+m[1]+'.');return open('https://www.google.com/search?q='+encodeURIComponent(m[1]))}
+  var q=c.replace(/what is|what's|calculate|compute/g,'').replace(/plus/g,'+').replace(/minus/g,'-').replace(/(multiplied by|times|into| x )/g,'*').replace(/(divided by|over)/g,'/').replace(/\bpoint\b/g,'.').replace(/to the power of/g,'**').trim();
+  if(/^[\d\s+\-*/().%]+$/.test(q)&&/\d\s*(\*\*|[+\-*/%])\s*\d/.test(q)){
+    try{r=Function('"use strict";return ('+q+')')();if(isFinite(r))return go('That comes to '+Math.round(r*1e6)/1e6+', sir.')}catch(e){}
+  }
+  var study=studyAnswer(c);if(study)return go(study);
+  if(AI_KEY)return ask(c,go);
+  go('My apologies, sir. I can open supported apps and websites, search YouTube and Google, prepare WhatsApp messages, start calls in the dialler, manage timers and notes, check weather, and help with Mathematics, Physics and Chemistry.');
+}
+
+/* ---------- boot ---------- */
+async function start(){
+  if(on)return;
+  if(!SR){$('bootText').textContent='UNSUPPORTED BROWSER';$('warn').textContent='Open this page in Google Chrome on Android.';$('reply').textContent='Voice recognition is not supported in this browser.';return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    $('warn').textContent='Microphone permission requires HTTPS. Open this page in Chrome using a secure connection.';
+    return;
+  }
+  $('allowMic').disabled=true;$('allowMic').textContent='REQUESTING ACCESS…';
+  $('bootText').textContent='Please choose “Allow” in the browser popup.';
+  try{
+    var stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    try{ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=256;anBuf=new Uint8Array(an.fftSize);ctx.createMediaStreamSource(stream).connect(an)}catch(e){an=null;stream.getTracks().forEach(function(track){track.stop()})}
+    on=true;$('boot').classList.add('hide');$('warn').textContent='';
+    var h=new Date().getHours(),g=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+    window.welcome=function(){active=true;activeUntil=Date.now()+12000;set('speaking');target=1;say(g+', sir. Welcome back. JARVIS online and all systems are operational. Try saying open YouTube, open WhatsApp, search YouTube for music, or message 91 followed by a phone number and your message. How may I assist you?')};
+    var steps=['Initializing core systems\u2026','Audio link established\u2026','Voice recognition online\u2026'];
+    set('thinking');beep(300,900,.5);
+    steps.forEach(function(t,i){setTimeout(function(){$('reply').textContent=t;beep(500+i*150,700+i*150,.08)},i*650)});
+    setTimeout(function(){welcomed=true;window.welcome()},steps.length*650);
+  }catch(err){
+    $('allowMic').disabled=false;$('allowMic').textContent='TRY AGAIN';
+    $('bootText').textContent='Microphone permission was not granted.';
+    $('warn').textContent='Allow microphone access in your browser site settings, then try again.';
+  }
+}
+function unlock(){if(pending){var p=pending;pending=null;p()}}
+$('allowMic').addEventListener('click',start);
+$('kb').addEventListener('click',function(){var t=$('tx');t.classList.toggle('hide');if(!t.classList.contains('hide'))t.focus()});
+$('tx').addEventListener('keydown',function(e){if(e.key==='Enter'&&this.value.trim()){var v=this.value.trim();this.value='';$('said').textContent='\u201C'+v+'\u201D';active=true;run(v.toLowerCase())}});
+function hud(){$('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+hud();setInterval(hud,10000);
+if(navigator.getBattery)navigator.getBattery().then(function(b){var u=function(){$('bat').textContent=(b.charging?'\u26A1 ':'')+Math.round(b.level*100)+'%'};u();b.onlevelchange=b.onchargingchange=u});
+
+addEventListener('pointerdown',unlock);addEventListener('keydown',unlock);
+if(!SR)$('warn').textContent='Voice recognition needs Google Chrome on Android.';
+
+/* ---------- blue particle-ring animation ---------- */
+var cv=$('c'),x=cv.getContext('2d'),W,H,dpr;
+function size(){dpr=Math.min(devicePixelRatio||1,2);W=cv.width=innerWidth*dpr;H=cv.height=innerHeight*dpr}
+addEventListener('resize',size);size();
+var still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+var particles=[];
+var particleCount=1650;
+for(var pi=0;pi<particleCount;pi++){
+  var a=Math.random()*Math.PI*2;
+  particles.push({a:a,rad:(Math.random()*2-1),speed:(.035+Math.random()*.12)*(Math.random()<.5?-1:1),size:.45+Math.random()*1.35,alpha:.22+Math.random()*.72,phase:Math.random()*Math.PI*2,band:Math.random()});
+}
+function frame(t){
+  var s=t/1000;level+=(target-level)*.06;
+  if(an){an.getByteTimeDomainData(anBuf);var sum=0;for(var k=0;k<anBuf.length;k++){var d=(anBuf[k]-128)/128;sum+=d*d}mic+=(Math.min(1,Math.sqrt(sum/anBuf.length)*5)-mic)*.25}
+  var tc={standby:[0,105,255],listening:[0,215,255],thinking:[255,184,74],speaking:[150,205,255]}[state]||[0,105,255];
+  for(var ci=0;ci<3;ci++)col[ci]+=(tc[ci]-col[ci])*.06;
+  var speaking=state==='speaking';
+  var energy=speaking?.5+.5*Math.sin(s*10)*Math.sin(s*4.3):Math.max(state==='listening'?.22:state==='thinking'?.3:.08,mic*.9);
+  var motion=still?0:1;
+  var R=Math.min(W,H)*.285;
+  var pulse=1+energy*.035*Math.sin(s*3.2);
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
+  /* soft blue atmospheric glow */
+  var bg=x.createRadialGradient(W/2,H/2,R*.08,W/2,H/2,R*2.0);
+  bg.addColorStop(0,'rgba('+(col[0]|0)+','+(col[1]|0)+','+(col[2]|0)+','+(.12+energy*.12)+')');
+  bg.addColorStop(.42,'rgba(0,48,160,.055)');
+  bg.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=bg;x.fillRect(0,0,W,H);
+  x.save();x.translate(W/2,H/2);x.scale(pulse,pulse);
+  /* wide soft halo behind the particles */
+  x.save();x.globalCompositeOperation='lighter';x.shadowColor='rgb('+(col[0]|0)+','+(col[1]|0)+','+(col[2]|0)+')';x.shadowBlur=R*.22;
+  x.strokeStyle='rgba(0,105,255,.16)';x.lineWidth=R*.22;x.beginPath();x.arc(0,0,R,0,Math.PI*2);x.stroke();x.restore();
+  /* dense, flowing blue particles in a hollow donut */
+  x.save();x.globalCompositeOperation='lighter';
+  for(var i=0;i<particles.length;i++){
+    var p=particles[i];
+    p.a+=p.speed*.004*motion*(1+energy*1.8);
+    var wave=Math.sin(p.a*5+s*1.7+p.phase)*R*.018;
+    var ripple=Math.sin(p.a*13-s*2.4+p.phase)*R*.009;
+    var rr=R+(p.rad*R*.31)+wave+ripple;
+    var px=Math.cos(p.a)*rr,py=Math.sin(p.a)*rr;
+    var twinkle=.55+.45*Math.sin(s*2.5+p.phase);
+    var alpha=p.alpha*twinkle*(.72+energy*.45);
+    var radius=p.size*dpr*(.7+energy*.3);
+    x.fillStyle='rgba('+Math.min(255,(col[0]|0)+Math.floor(70*twinkle))+','+Math.min(255,(col[1]|0)+Math.floor(60*twinkle))+','+Math.min(255,(col[2]|0)+Math.floor(30*twinkle))+','+alpha+')';
+    x.beginPath();x.arc(px,py,radius,0,Math.PI*2);x.fill();
+  }
+  x.restore();
+  /* electric-blue outer and inner edges */
+  x.save();x.globalCompositeOperation='lighter';
+  for(var edge=0;edge<2;edge++){
+    var er=edge===0?R*.69:R*1.31;
+    x.beginPath();
+    for(var j=0;j<=240;j++){
+      var ang=j/240*Math.PI*2;
+      var jag=Math.sin(ang*37+s*5)*R*.006+Math.sin(ang*83-s*8)*R*.003;
+      var rad=er+jag*(edge===0?1:.8);
+      var xx=Math.cos(ang)*rad,yy=Math.sin(ang)*rad;
+      if(j===0)x.moveTo(xx,yy);else x.lineTo(xx,yy);
+    }
+    x.closePath();x.strokeStyle=edge===0?'rgba(80,175,255,.78)':'rgba(30,125,255,.62)';
+    x.lineWidth=(edge===0?1.35:1.1)*dpr;x.shadowColor='#168aff';x.shadowBlur=13*dpr;x.stroke();
+  }
+  x.restore();
+  /* tiny bright sparks travelling around the ring */
+  for(var z=0;z<24;z++){
+    var sa=s*(.22+z*.001)+(z/24)*Math.PI*2;
+    var sr=R+Math.sin(sa*7+s)*R*.08;
+    x.fillStyle='rgba(190,225,255,'+(.25+.65*Math.abs(Math.sin(s*3+z)))+')';
+    x.shadowColor='#48aaff';x.shadowBlur=9*dpr;
+    x.beginPath();x.arc(Math.cos(sa)*sr,Math.sin(sa)*sr,1.1*dpr,0,Math.PI*2);x.fill();
+  }
+  x.restore();x.globalAlpha=1;x.shadowBlur=0;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setInterval(function(){if(on&&(state==='standby'||state==='listening')){target=state==='listening'?.5:.12}},300);
+setInterval(function(){if(active&&Date.now()>activeUntil){active=false;if(state==='listening')set('standby')}},500);
+})();
+</script>
+</body>
+</html>
