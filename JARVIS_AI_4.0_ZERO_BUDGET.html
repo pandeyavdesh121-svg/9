@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030914">
+<title>J.A.R.V.I.S. AI 4.0</title>
+<style>
+:root{--cyan:#54dcff;--blue:#087dff;--bg:#030914;--panel:#081a2c;--muted:#83a9bd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 42%,#092b50 0,#030914 52%,#01040a 100%);color:#e8faff;font-family:system-ui,Arial;min-height:100vh;overflow-x:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.app{position:relative;z-index:1;max-width:760px;margin:auto;min-height:100vh;padding:22px 18px 30px;display:flex;flex-direction:column;align-items:center}
+header{width:100%;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;letter-spacing:.12em}
+.brand{font-size:clamp(23px,6vw,34px);letter-spacing:.28em;color:var(--cyan);font-weight:800;text-shadow:0 0 20px #008cff;margin:28px 0 4px}
+.sub{font-size:11px;letter-spacing:.22em;color:#7097ac}
+.ringWrap{height:min(62vw,330px);width:min(62vw,330px);margin:32px auto 20px;display:grid;place-items:center;position:relative}
+.ring{width:100%;height:100%;border-radius:50%;border:1px solid #3dcaff99;box-shadow:0 0 18px #008cff66,inset 0 0 25px #008cff33;display:grid;place-items:center;animation:spin 22s linear infinite;position:relative}
+.ring:before,.ring:after{content:"";position:absolute;border-radius:50%;inset:9%;border:2px dashed #168bff99;animation:spin 12s linear infinite reverse}
+.ring:after{inset:19%;border:1px solid #6ce8ff66;animation-duration:8s}
+.core{width:34%;height:34%;border-radius:50%;background:radial-gradient(circle,#baf6ff 0,#28baff 14%,#0759a9 48%,#03142d 75%);box-shadow:0 0 35px #00baff,0 0 90px #007bff66;animation:pulse 2s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{transform:scale(1.13);filter:brightness(1.4)}}
+.state{color:var(--cyan);letter-spacing:.16em;font-size:13px;margin:8px 0 12px}
+.reply{min-height:62px;max-width:620px;text-align:center;font-size:clamp(18px,4.5vw,23px);line-height:1.35;padding:0 8px}
+.heard{color:#ffc66c;min-height:22px;font-size:14px;text-align:center;margin:6px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:18px 0}
+button{border:1px solid #35caff88;background:linear-gradient(145deg,#0a3c69,#061b35);color:#dffaff;padding:12px 16px;border-radius:11px;font-weight:700;letter-spacing:.04em;cursor:pointer}
+button.primary{background:linear-gradient(90deg,#087bff,#20cfff);color:#001326;border:0;box-shadow:0 0 20px #008cff55}
+button:active{transform:scale(.98)}
+.panel{width:100%;background:#061426dc;border:1px solid #2bb9e955;border-radius:16px;padding:15px;margin-top:12px;backdrop-filter:blur(8px)}
+.panel h2{font-size:13px;color:var(--cyan);letter-spacing:.13em;margin:0 0 12px}
+.row{display:flex;gap:8px}.row input{flex:1;min-width:0}
+input,select{width:100%;padding:12px;border-radius:9px;border:1px solid #28617c;background:#03101f;color:#e8faff;font:inherit}
+.small{font-size:12px;color:var(--muted);line-height:1.45}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid button{padding:11px 5px;font-size:13px}
+.hidden{display:none!important}
+footer{margin-top:auto;padding-top:22px;color:#54778b;font-size:11px;text-align:center}
+@media(min-width:600px){.app{padding-top:28px}.ringWrap{margin-top:28px}}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<main class="app">
+<header><span id="clock">--:--</span><span id="battery">JARVIS SYSTEMS</span></header>
+<div class="brand">J.A.R.V.I.S.</div><div class="sub">PERSONAL ASSISTANT · VERSION 4.0</div>
+<div class="ringWrap"><div class="ring"><div class="core"></div></div></div>
+<div id="state" class="state">STANDBY</div>
+<div id="heard" class="heard">Tap ACTIVATE and say “Hey Jarvis”.</div>
+<div id="reply" class="reply">Good day. JARVIS is ready when you are.</div>
+<div class="actions">
+<button id="activate" class="primary">🎙 ACTIVATE VOICE</button>
+<button id="stop">■ STOP</button>
+<button id="voiceSettings">VOICE SETTINGS</button>
+</div>
+<section class="panel">
+<h2>TYPE A COMMAND</h2>
+<div class="row"><input id="command" placeholder="Ask me something or type a command…" autocomplete="off"><button id="send" class="primary">SEND</button></div>
+</section>
+<section class="panel">
+<h2>QUICK COMMANDS</h2>
+<div class="grid">
+<button data-cmd="What time is it?">🕒 Time</button><button data-cmd="Tell me a joke">😄 Joke</button><button data-cmd="Open YouTube">▶ YouTube</button>
+<button data-cmd="Open WhatsApp">✉ WhatsApp</button><button data-cmd="Open Google Maps">🗺 Maps</button><button data-cmd="What is the weather?">☁ Weather</button>
+<button data-cmd="Explain Newton's second law">⚛ Physics</button><button data-cmd="Explain mole concept">🧪 Chemistry</button><button data-cmd="Explain quadratic formula">📐 Maths</button>
+</div>
+</section>
+<section id="voicePanel" class="panel hidden">
+<h2>VOICE CONFIGURATION</h2><label class="small" for="voiceSelect">Installed speech voice</label><select id="voiceSelect"></select>
+<div class="actions"><button id="preview">▶ PREVIEW VOICE</button><button id="closeVoice">DONE</button></div>
+<p class="small">Available voices depend on your phone and browser. An Indian English male voice is preferred when installed; otherwise the selected device voice is used.</p>
+</section>
+<section class="panel"><h2>SUPPORTED COMMANDS</h2>
+<p class="small">Try: “Hey Jarvis”, “open YouTube”, “search Google for black holes”, “set a timer for 5 minutes”, “remember that I have homework”, “read my notes”, “what is 12 times 8”, “explain Ohm’s law”, “speak in Hindi”, or “tell me a joke”.</p>
+</section>
+<footer>JARVIS 4.0 · Voice recognition requires a supported browser and microphone permission.</footer>
+</main>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id), SR=window.SpeechRecognition||window.webkitSpeechRecognition, synth=window.speechSynthesis;
+let recognition=null,listening=false,voice=null,voices=[],lang='en-IN',wake=false,timerIds=[],notes=JSON.parse(localStorage.getItem('jarvis4-notes')||'[]');
+const setState=s=>{$('state').textContent=s.toUpperCase()};
+function refreshVoices(){voices=synth?synth.getVoices():[];const list=voices.filter(v=>/^en[-_]/i.test(v.lang));const all=list.length?list:voices;const sel=$('voiceSelect');sel.innerHTML='';all.forEach(v=>{let o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+' ('+v.lang+')';sel.append(o)});const preferred=all.find(v=>/en[-_]in/i.test(v.lang)&&/male|rishi|prabhat|hemant|arjun|daniel|david/i.test(v.name))||all.find(v=>/en[-_]in/i.test(v.lang))||all.find(v=>/en[-_]gb/i.test(v.lang))||all[0];voice=preferred||null;if(voice)sel.value=voice.voiceURI}
+if(synth){refreshVoices();synth.onvoiceschanged=refreshVoices}
+function speak(text){$('reply').textContent=text;setState('Speaking');if(!synth){setState('Ready');return}synth.cancel();const u=new SpeechSynthesisUtterance(text);if(voice)u.voice=voice;u.lang=lang;u.rate=.94;u.pitch=.96;u.onend=()=>setState(listening?'Listening':'Standby');u.onerror=()=>setState('Voice unavailable');synth.speak(u)}
+function startListening(){if(!SR){speak('Voice recognition is not supported here. Please use Google Chrome on Android, or type your command.');return}if(listening)return;recognition=new SR();recognition.lang=lang;recognition.continuous=true;recognition.interimResults=false;recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)handleVoice(e.results[i][0].transcript.trim())}};recognition.onerror=e=>{if(e.error==='not-allowed'){listening=false;setState('Microphone blocked');speak('Please allow microphone access in your browser site settings.')}};recognition.onend=()=>{if(listening){try{recognition.start()}catch(_){}}};try{recognition.start();listening=true;setState('Listening');$('heard').textContent='Listening for your command…';speak('Voice control activated. I am listening, sir.')}catch(_){speak('I could not start voice recognition. Please try again.')}}
+function stop(){listening=false;try{recognition&&recognition.stop()}catch(_){}if(synth)synth.cancel();setState('Standby')}
+function handleVoice(t){$('heard').textContent='“'+t+'”';let s=t.toLowerCase().trim();if(/\b(hey|hi|hello|ok|okay)\s+jarvis\b/.test(s)){wake=true;speak('Yes, sir?');return}if(!wake&&listening){if(!/jarvis/.test(s))return;s=s.replace(/.*jarvis/,'').trim();wake=true;if(!s){speak('At your service, sir.');return}}wake=false;run(s)}
+function openUrl(url){window.open(url,'_blank','noopener,noreferrer')}
+function save(){localStorage.setItem('jarvis4-notes',JSON.stringify(notes))}
+function run(raw){let c=raw.trim(),s=c.toLowerCase();if(!s)return;
+if(/^(stop|standby|go to sleep)$/.test(s)){stop();speak('Standing by, sir.');return}
+if(/speak in hindi|switch to hindi/.test(s)){lang='hi-IN';speak('जी सर, अब मैं हिंदी में जवाब दूँगा।');return}
+if(/speak in english|switch to english/.test(s)){lang='en-IN';speak('Certainly, sir. Switching to English.');return}
+if(/\btime\b/.test(s)){speak('The time is '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+', sir.');return}
+if(/\b(date|today|day is it)\b/.test(s)){speak('Today is '+new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'.');return}
+if(/\bjoke\b/.test(s)){let j=['I would tell you a UDP joke, sir, but you might not get it.','Why do programmers prefer dark mode? Because light attracts bugs.','I tried to write a joke about infinity, but it never ends.'];speak(j[Math.floor(Math.random()*j.length)]);return}
+if(/who are you|your name/.test(s)){speak('I am JARVIS, your personal assistant. Calm, precise, and at your service, sir.');return}
+if(/how are you/.test(s)){speak('All systems nominal, sir. Thank you for asking.');return}
+if(/thank/.test(s)){speak('Always a pleasure, sir.');return}
+let m=s.match(/(?:set )?(?:a )?timer for (\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)/);if(m){let n=+m[1],unit=m[2],ms=n*(unit.startsWith('h')?3600000:unit.startsWith('m')?60000:1000);let id=setTimeout(()=>{speak('Sir, your '+n+' '+unit+' timer is complete.');},ms);timerIds.push(id);speak('Timer set for '+n+' '+unit+', sir.');return}
+m=c.match(/(?:remember|note down|take a note)\s+(.+)/i);if(m){notes.push(m[1]);save();speak('Noted, sir.');return}
+if(/read my notes|show my notes|what are my notes/.test(s)){speak(notes.length?'Your notes are: '+notes.join('. '):'Your notes are empty, sir.');return}
+if(/clear my notes|delete my notes/.test(s)){notes=[];save();speak('Your notes have been cleared, sir.');return}
+if(/weather|temperature/.test(s)){if(!navigator.geolocation){speak('Location is unavailable in this browser.');return}speak('Please allow location access to check the weather.');navigator.geolocation.getCurrentPosition(p=>fetch('https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude+'&longitude='+p.coords.longitude+'&current=temperature_2m,weather_code').then(r=>r.json()).then(d=>speak('The current temperature is '+Math.round(d.current.temperature_2m)+' degrees Celsius, sir.')).catch(()=>speak('The weather service is unavailable right now.')),()=>speak('Location permission was not granted, sir.'));return}
+m=s.match(/(?:open|launch|start)\s+(youtube|whatsapp|instagram|google maps|maps|gmail|spotify|chrome|google|github|netflix)/);if(m){let app=m[1],urls={'youtube':'https://youtube.com','whatsapp':'https://whatsapp.com','instagram':'https://instagram.com','google maps':'https://maps.google.com','maps':'https://maps.google.com','gmail':'https://mail.google.com','spotify':'https://open.spotify.com','chrome':'https://google.com','google':'https://google.com','github':'https://github.com','netflix':'https://netflix.com'};speak('Opening '+app+', sir.');openUrl(urls[app]);return}
+m=c.match(/(?:search|google|look up)(?: for)?\s+(.+)/i);if(m){speak('Searching the web for '+m[1]+'.');openUrl('https://www.google.com/search?q='+encodeURIComponent(m[1]));return}
+m=c.match(/(?:search youtube for|play on youtube)\s+(.+)/i);if(m){speak('Searching YouTube for '+m[1]+'.');openUrl('https://www.youtube.com/results?search_query='+encodeURIComponent(m[1]));return}
+m=s.match(/(?:message|whatsapp message) (?:to )?(\+?\d{10,15}) (?:saying )?(.+)/);if(m){speak('Opening WhatsApp with your message ready. Please review it before sending.');openUrl('https://wa.me/'+m[1].replace(/\D/g,'')+'?text='+encodeURIComponent(m[2]));return}
+let q=s.replace(/what is|calculate|compute/g,'').replace(/plus/g,'+').replace(/minus/g,'-').replace(/times|multiplied by/g,'*').replace(/divided by/g,'/').replace(/[^0-9+\-*/().%\s]/g,'').trim();if(/^[0-9+\-*/().%\s]+$/.test(q)&&/[+\-*/%]/.test(q)){try{let v=Function('"use strict";return ('+q+')')();if(Number.isFinite(v)){speak('The answer is '+v+', sir.');return}}catch(_){}}
+const study=[
+[/ohm.?s law/,'Ohm’s law states that voltage equals current multiplied by resistance: V equals I R.'],
+[/newton.?s second law/,'Newton’s second law states that net force equals mass multiplied by acceleration: F equals m a.'],
+[/newton.?s laws/,'Newton’s laws are the law of inertia, the law of acceleration, and the action-reaction law.'],
+[/mole concept/,'The number of moles equals the given mass divided by molar mass. One mole contains approximately 6.022 times 10 to the power 23 entities.'],
+[/molar mass/,'Add the atomic masses of all atoms in the chemical formula, including each subscript. The unit is grams per mole.'],
+[/kinetic energy/,'Kinetic energy is one half multiplied by mass and velocity squared. Its SI unit is the joule.'],
+[/quadratic formula/,'For a x squared plus b x plus c equals zero, x equals minus b plus or minus the square root of b squared minus four a c, all divided by two a.'],
+[/trigonometric identit/,'The basic identity is sine squared theta plus cosine squared theta equals one. Also, one plus tan squared theta equals sec squared theta.'],
+[/covalent bond/,'A covalent bond forms when atoms share one or more pairs of electrons.'],
+[/ionic bond/,'An ionic bond is the electrostatic attraction between oppositely charged ions, usually formed after electron transfer.'],
+[/isotope/,'Isotopes are atoms of the same element with the same atomic number but different mass numbers.']
+];for(const [re,ans] of study){if(re.test(s)){speak(ans);return}}
+speak('I can handle built-in commands, calculations, timers, notes, weather, web searches and selected study topics. Real-time general AI answers need an online AI service, which is not included in this zero-budget edition.')}
+$('activate').onclick=startListening;$('stop').onclick=stop;$('send').onclick=()=>{let v=$('command').value.trim();if(v){$('command').value='';$('heard').textContent='“'+v+'”';run(v)}};$('command').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>run(b.dataset.cmd));
+$('voiceSettings').onclick=()=>{$('voicePanel').classList.remove('hidden');refreshVoices()};$('closeVoice').onclick=()=>$('voicePanel').classList.add('hidden');$('voiceSelect').onchange=()=>{voice=voices.find(v=>v.voiceURI===$('voiceSelect').value)||voice};$('preview').onclick=()=>speak('Good evening, sir. I am JARVIS. All systems are operational. How may I assist you?');
+function clock(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}clock();setInterval(clock,10000);
+const cv=$('stars'),cx=cv.getContext('2d');let pts=[];function resize(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;pts=Array.from({length:150},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.4+.3,a:Math.random()*.65+.15}))}resize();addEventListener('resize',resize);function draw(){cx.clearRect(0,0,cv.width,cv.height);for(const p of pts){cx.fillStyle='rgba(75,190,255,'+p.a+')';cx.beginPath();cx.arc(p.x,p.y,p.r*devicePixelRatio,0,Math.PI*2);cx.fill();p.y-=.12*devicePixelRatio;if(p.y<0)p.y=cv.height}requestAnimationFrame(draw)}draw();
+})();
+</script>
+</body>
+</html>
